@@ -32,8 +32,9 @@ What went wrong, and what did you expect instead?
 For an offline failure:
 
 ```bash
-python panel/trainer/tests/test_modes.py --modes <mode> --headed --seconds 10
-node --check panel/trainer/trainer.js
+python scripts/build.py
+python tests/trainer/suites/test_modes.py --modes <mode> --headed --seconds 10
+node --check dist/trainer.js
 ```
 
 ## Evidence

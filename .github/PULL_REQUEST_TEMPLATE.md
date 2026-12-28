@@ -23,13 +23,13 @@ evidence that motivated it.
 
 ## Checklist
 
-- [ ] Source edited under `panel/trainer/src/`; bundle rebuilt.
-- [ ] `python panel/trainer/build.py --check` passes.
-- [ ] `node --check panel/trainer/trainer.js` passes.
+- [ ] Source edited under `src/trainer/`; generated `dist/trainer.js` rebuilt and left untracked.
+- [ ] `python scripts/build.py --check` passes.
+- [ ] `node --check dist/trainer.js` passes.
 - [ ] Full Chrome suite passes (`31/31`, `31/31`, `42/42` plus benchmark).
 - [ ] Full Edge suite passes (`31/31`, `31/31`, `42/42` plus benchmark).
 - [ ] New behaviour has a focused failing-before/passing-after test.
-- [ ] Live result, if any, is recorded in `docs/PERFORMANCE.md`.
+- [ ] Live result, if any, is recorded in `docs/performance.md`.
 - [ ] `CHANGELOG.md` updated for user-visible behaviour.
 - [ ] No production launch, navigation, **Play**, reconnect or socket action.
 - [ ] No leftover debug logging, local paths, generated JSON or credentials.

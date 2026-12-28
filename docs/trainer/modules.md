@@ -1,0 +1,118 @@
+# Trainer modules and planner layers
+
+The browser trainer ships as one generated file because the userscript,
+bookmarklet and Playwright harness all need to load exactly the same runtime.
+The source is grouped by concern under `src/trainer/`; `scripts/build.py`
+concatenates the modules in dependency order into the gitignored
+`dist/trainer.js`.
+
+```text
+python scripts/build.py          # rebuild dist/trainer.js
+python scripts/build.py --check  # fail if the bundle is stale or missing
+```
+
+Tests continue to load the bundle. This keeps the takeover boundary honest:
+there is no second runtime with different behaviour.
+
+## Module map
+
+| Source | Responsibility |
+| --- | --- |
+| `core/00-foundation.js` | version, planner constants, persisted settings, math helpers, shared state |
+| `world/10-world.js` | game-state readers: arena, self, threats, enemy bodies, food, corpse clusters, kill confirmation |
+| `world/15-map.js` | coarse visited grid, sample trail, coverage metric, calm-area frontier heading |
+| `strategy/20-hunt.js` | hunt target selection, peer rules, equal-size tail bait, danger assessment, open-sector choice |
+| `strategy/25-feed.js` | food-cluster density pass and value weighting |
+| `strategy/30-planner.js` | rollout evaluation, collision/wall scoring, food lanes, hunt maneuvers, boost gates |
+| `interface/40-control.js` | input writes, release, snapshots, control/sample ticks |
+| `interface/50-panel.js` | shadow-DOM panel, controls, radar, status and map readout |
+| `interface/60-input.js` | input shielding, takeover/release, auto-arm, hotkeys |
+| `runtime/70-main.js` | animation loop, session lifecycle, public API, boot |
+
+The modules share one closure. A module can call a function declared in a later
+module because the bundle is a single script and function declarations are
+hoisted; the ordering above is for readability and state initialisation, not a
+runtime module system.
+
+## Planner flow
+
+```text
+live snake
+  -> read threats / bodies / self body / food
+  -> update map coverage and frontier
+  -> select a hunt target (or none)
+  -> decide whether danger overrides the hunt
+  -> build a short-horizon rollout for 24 coarse + 14 fine + 8 ultra headings
+  -> score collisions, walls, food, hunt geometry, body traps, escape, frontier
+  -> write one heading and an optional boost request
+```
+
+The final safety constraint is the rollout, not the strategic layer. Food,
+map and hunt scores can only choose among paths that keep clearance and wall
+margins.
+
+## Feeding layer
+
+- Local food collection reaches the radar range, then ranks by distance and
+  value rather than distance alone.
+- A grid-based density pass boosts tight pellet streams and corpse clusters
+  without an O(n^2) scan.
+- Default food pull is `1.15`; food attraction is cut to `8%` while a hunt is
+  live so a dense farm ring cannot pull the snake off a committed kill.
+- Large pellets and corpse sites keep super-linear value; a detected corpse
+  cluster still creates a timed feast mode of up to `12 s`.
+- A no-target frame below `30` units of clearance arms a `900 ms` body caution
+  that suppresses farming. It is not applied while a hunt is deliberately
+  committing to a close cut.
+
+## Hunting layer
+
+- Deliberate hunts still reject snakes longer than the player.
+- Peer-sized prey (up to `100%` of the player's length) is now eligible when it
+  is slower or crossing; a fleeing equal-speed runner is still dropped.
+- Equal-size chasers behind the player can be tail-baited. The kill comes from
+  the chaser's head meeting the body already behind the player, not from a
+  head-on trade.
+- Close-range contacts against peers, larger snakes and boosters trigger the
+  `1.6 s` bailout; a head-on coin flip is not a kill plan.
+- A fast peer at least `55%` of the player's length and closing at `92%` of base
+  speed uses a `240`-unit contact margin; a closing booster uses `150`, and a
+  slower peer keeps the normal `70`-unit close cut.
+- Cut, chase and peer-target boosts are gated by clearance and wall margin.
+
+## Map layer
+
+`world/15-map.js` keeps a coarse grid of the arena within `500` units of the wall. It
+marks the trail between samples, reports coverage in the panel, and chooses the
+nearest unvisited frontier. The grid is anchored to the actual arena geometry
+and accepts a `650`-unit drift tolerance, so live `flux_grd` jitter does not
+reset coverage. The frontier heading becomes a planner vote only when:
+
+- no hunt target or feast is active;
+- the trainer is not escaping;
+- danger is not urgent and the threat level is calm;
+- the nearby food field is thin enough that a sweep is worth the time.
+
+The map is built only from globals the client already received. It does not
+query the server, reveal hidden state, or alter another snake.
+
+## Probe
+
+`src/probe/state_probe.js` is a separate read-only client probe. It captures
+the arena, self, visible snakes, visible food and trainer map state without
+writing any game field. See [client-probe.md](../client-probe.md) for its
+boundaries and usage.
+
+## Validation
+
+The offline suite is run with:
+
+```text
+python scripts/run_tests.py
+```
+
+The runner rebuilds `dist/trainer.js` before executing the suites.
+
+It covers closed-loop hunt/escape/tail/map scenarios, takeover and input
+shielding, corpse/radar/UI checks, and a synthetic 5-enemy FPS budget. Live
+runs remain server-dependent and are not asserted by the offline suite.

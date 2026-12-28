@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/ichidera/Slither.io-Bot/blob/main/CONTRIBUTING.md
     about: Setup, test protocol, invariants, and good first issues.
   - name: Performance log
-    url: https://github.com/ichidera/Slither.io-Bot/blob/main/docs/PERFORMANCE.md
+    url: https://github.com/ichidera/Slither.io-Bot/blob/main/docs/performance.md
     about: Measured runs, result states, and known survival blockers.

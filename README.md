@@ -1,15 +1,15 @@
 # Slither.io Trainer Panel
 
 A browser-injectable trainer for [slither.io](https://slither.io). You start the
-game normally, inject `panel/trainer/trainer.js`, and the panel can take over the
+game normally, inject `dist/trainer.js`, and the panel can take over the
 snake you already spawned. It reads the client's own live state and writes only
 the game's normal local steering and boost fields.
 
 The production trainer is **takeover-only**. It never launches a browser,
 navigates, clicks **Play**, reconnects, or creates a run. The Playwright harness
-in `panel/trainer/tests/` is test-only.
+in `tests/trainer/` is test-only.
 
-![Trainer at 180 seconds](assets/trainer_v040_headed_180s.png)
+![Trainer at 180 seconds](assets/screenshots/trainer/v040/headed/timeline/180s.png)
 
 > **Project status: experimental.** v0.4.0 has a radar, threat-aware steering,
 > food-density farming, corpse feasts, peer hunting, tail bait and a map
@@ -17,7 +17,7 @@ in `panel/trainer/tests/` is test-only.
 > released while alive at trainer length `36`, displayed length/score `585`,
 > rank `51`, with `0` confirmed kills. Rank `1` and reliable live kills remain
 > open problems; see [Results](#results) and
-> [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+> [docs/performance.md](docs/performance.md).
 
 > **Responsible use:** this is a research project about planning and collision
 > avoidance. It is not affiliated with Slither.io or Lowtech Studios. Using bots
@@ -54,12 +54,14 @@ in `panel/trainer/tests/` is test-only.
 
 ### DevTools (no install)
 
-1. Open <https://slither.io> and start a run yourself.
-2. Press `F12` and open the **Console**.
-3. Open `panel/trainer/trainer.js`, copy the whole file, paste it into the
-   console, and press `Enter`.
-4. The **SLITHER TRAINER** panel appears in the top-right corner.
-5. Click **Take over**. Click **Release** or press `Alt+Shift+X` to return
+1. Build the generated bundle once: `python scripts/build.py` (creates the
+   gitignored `dist/trainer.js`).
+2. Open <https://slither.io> and start a run yourself.
+3. Press `F12` and open the **Console**.
+4. Open `dist/trainer.js`, copy the whole file, paste it into the console, and
+   press `Enter`.
+5. The **SLITHER TRAINER** panel appears in the top-right corner.
+6. Click **Take over**. Click **Release** or press `Alt+Shift+X` to return
    control immediately.
 
 The panel exists only in the current page. Reloading removes it.
@@ -67,15 +69,20 @@ The panel exists only in the current page. Reloading removes it.
 ### Userscript
 
 Install Tampermonkey or a compatible manager, create a userscript, and paste
-`panel/trainer/trainer.user.js`. It loads `trainer.js` from the published
-jsDelivr URL. Change the `@require` URL for a fork or a different branch.
+`src/trainer/loaders/trainer.user.js`. It loads `trainer.js` from the published
+`dist` branch on jsDelivr. Change the `@require` URL for a fork or a different
+branch.
 
 ### Bookmarklet
 
-`panel/trainer/bookmarklet.txt` contains a one-line loader for the published
-copy. The userscript and bookmarklet only work after `panel/trainer/` is
-published at the referenced URL. If the site blocks the external script, use the
+`src/trainer/loaders/bookmarklet.txt` contains a one-line loader for the
+published copy on the `dist` branch. The userscript and bookmarklet work once
+the publish workflow has built and pushed that branch, or once you host your
+own copy and update the URL. If the site blocks the external script, use the
 DevTools method.
+
+For the full control reference, hunting model and troubleshooting steps, see
+[docs/trainer/guide.md](docs/trainer/guide.md).
 
 ---
 
@@ -113,26 +120,27 @@ when a gated burst is wanted. Release restores the saved handlers. Death stops
 control and leaves the game on its own screen; **Play Again** is never clicked
 by the trainer.
 
-The maintained source is split under `panel/trainer/src/` and concatenated into
-the single checked-in `panel/trainer/trainer.js` bundle:
+The maintained source is grouped by concern under `src/trainer/` and
+concatenated by `scripts/build.py` into the generated, gitignored
+`dist/trainer.js` bundle:
 
 | Module | Role |
 | --- | --- |
-| `00-foundation.js` | version, tunables, settings, math helpers, shared state |
-| `10-world.js` | game-state readers, threats, bodies, food, corpses, kill tracking |
-| `15-map.js` | visited grid, coverage, frontier heading |
-| `20-hunt.js` | target selection, peer rules, tail bait, danger, open-sector choice |
-| `25-feed.js` | food-density weighting |
-| `30-planner.js` | rollout scoring, hunt maneuvers, boost gates |
-| `40-control.js` | steering writes, release, snapshots, control tick |
-| `50-panel.js` | shadow-DOM panel, controls, radar, map readout |
-| `60-input.js` | input shielding, takeover/release, auto-arm, hotkeys |
-| `70-main.js` | animation loop, session lifecycle, public API, boot |
+| `core/00-foundation.js` | version, tunables, settings, math helpers, shared state |
+| `world/10-world.js` | game-state readers, threats, bodies, food, corpses, kill tracking |
+| `world/15-map.js` | visited grid, coverage, frontier heading |
+| `strategy/20-hunt.js` | target selection, peer rules, tail bait, danger, open-sector choice |
+| `strategy/25-feed.js` | food-density weighting |
+| `strategy/30-planner.js` | rollout scoring, hunt maneuvers, boost gates |
+| `interface/40-control.js` | steering writes, release, snapshots, control tick |
+| `interface/50-panel.js` | shadow-DOM panel, controls, radar, map readout |
+| `interface/60-input.js` | input shielding, takeover/release, auto-arm, hotkeys |
+| `runtime/70-main.js` | animation loop, session lifecycle, public API, boot |
 
 The planner still has the final safety vote: food, map and hunt terms can only
 choose among rollout paths that keep clearance and wall margins. See
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
-[docs/TRAINER_MODULES.md](docs/TRAINER_MODULES.md).
+[docs/architecture.md](docs/architecture.md) and
+[docs/trainer/modules.md](docs/trainer/modules.md).
 
 ---
 
@@ -142,21 +150,24 @@ The harness uses the installed default browser and never contacts slither.io.
 The trainer itself does not launch a browser.
 
 ```bash
-python -m pip install -r panel/trainer/tests/requirements.txt
-node --check panel/trainer/trainer.js
-python panel/trainer/tests/run_all.py
+python -m pip install -r tests/trainer/requirements.txt
+python scripts/build.py
+node --check dist/trainer.js
+python scripts/run_tests.py
 ```
+
+`scripts/run_tests.py` rebuilds `dist/trainer.js` before running the suites.
 
 Force the full suite through Edge:
 
 ```bash
-TRAINER_BROWSER=msedge python panel/trainer/tests/run_all.py
+TRAINER_BROWSER=msedge python scripts/run_tests.py
 ```
 
 On PowerShell:
 
 ```powershell
-$env:TRAINER_BROWSER='msedge'; python panel/trainer/tests/run_all.py
+$env:TRAINER_BROWSER='msedge'; python scripts/run_tests.py
 ```
 
 Current deterministic coverage:
@@ -170,7 +181,7 @@ bench.py            60 fps with five enemies x 120 points
 
 The closed-loop modes include body visibility, head-on evasion, peer/equal
 hunts, equal-size tail bait, evasive pressure, feast and map exploration. See
-[docs/TRAINER_TESTING.md](docs/TRAINER_TESTING.md) for geometry and the live
+[docs/trainer/testing.md](docs/trainer/testing.md) for geometry and the live
 checklist.
 
 ### Build
@@ -178,12 +189,13 @@ checklist.
 After editing a source module:
 
 ```bash
-python panel/trainer/build.py
-python panel/trainer/build.py --check
-node --check panel/trainer/trainer.js
+python scripts/build.py
+python scripts/build.py --check
+node --check dist/trainer.js
 ```
 
-The userscript, bookmarklet and tests all consume the generated bundle.
+The userscript, bookmarklet and tests all consume the generated bundle, which
+is gitignored and not committed to the source tree.
 
 ---
 
@@ -203,7 +215,7 @@ The 180 s v0.4.0 run tested the map-persistence, body-caution and fast-peer
 bailout changes. The trainer survived a crowded arena, returned to farming and
 hunting after danger, and was released while alive. It did not record a live
 kill. Equal-speed kiters, boosted peers and multi-snake box-ins remain the hard
-cases; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the full log and
+cases; see [docs/performance.md](docs/performance.md) for the full log and
 screenshots.
 
 ---
@@ -211,23 +223,38 @@ screenshots.
 ## Project layout
 
 ```text
-panel/
-  trainer/
-    trainer.js          generated bundle loaded by userscript/tests
-    trainer.user.js     Tampermonkey loader
-    bookmarklet.txt     one-line loader for a published copy
-    build.py            ordered source concatenation and --check
-    src/                maintained modules
-    tests/              offline Playwright suites and FPS benchmark
-  cheats/
-    state_probe.js      read-only client-state probe
+.github/                issue templates, PR template, CI and bundle publish workflows
+assets/
+  screenshots/
+    game/               game-start reference screenshots
+    trainer/            curated trainer screenshots by version
 docs/
-  ARCHITECTURE.md       runtime, planner and takeover model
-  TRAINER_MODULES.md    module map and data flow
-  TRAINER_TESTING.md    test harness, scenarios and live checklist
-  PERFORMANCE.md        live runs, death profile and open problems
-  CLIENT_PROBE.md       probe boundaries and usage
-assets/                 curated screenshots
+  architecture.md       runtime, planner and takeover model
+  client-probe.md       probe boundaries and usage
+  performance.md        live runs, death profile and open problems
+  trainer/
+    guide.md            detailed trainer panel and hunting reference
+    modules.md          module map, build and data flow
+    testing.md          test harness, scenarios and live checklist
+scripts/
+  build.py              ordered source concatenation and --check
+  run_tests.py          offline Playwright suite runner
+src/
+  probe/
+    state_probe.js      read-only client-state probe
+  trainer/
+    core/               foundation, settings, shared state
+    interface/          steering control, panel UI, input shield
+    loaders/            userscript and bookmarklet loaders
+    runtime/            animation loop and boot
+    strategy/           hunting, feeding and rollout planner
+    world/              client-state readers and map coverage
+tests/
+  trainer/
+    fixtures/           local mock and simulation pages
+    helpers/            shared paths and browser launcher
+    suites/             Playwright suites and FPS benchmark
+dist/                   generated bundle (gitignored; python scripts/build.py)
 ```
 
 There is no production Python driver in this repository. The browser panel is

@@ -5,8 +5,26 @@ recorded here. The format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Results are per-run displayed scores, not cumulative across restarts. See
-[docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the run table and result-state
+[docs/performance.md](docs/performance.md) for the run table and result-state
 definitions.
+
+---
+
+## [Unreleased]
+
+### Changed
+
+- **Repository layout:** source now lives under `src/trainer/` grouped by
+  concern (core, world, strategy, interface, runtime, loaders), tests under
+  `tests/trainer/` (fixtures, helpers, suites), screenshots under
+  `assets/screenshots/` by game/version/run, and detailed docs under `docs/`.
+  Development scripts live under `scripts/`.
+- **Generated bundle:** `dist/trainer.js` is now generated output and is
+  gitignored. Build it with `python scripts/build.py`; the userscript and
+  bookmarklet load the published copy from the `dist` branch produced by
+  `.github/workflows/publish-trainer.yml`. CI verifies the build and syntax.
+- **Read-only probe:** moved to `src/probe/state_probe.js`; its behavior is
+  unchanged.
 
 ---
 
@@ -14,11 +32,11 @@ definitions.
 
 ### Added
 
-- **Modular source:** the trainer is split into foundation, world, map, hunt,
-  feed, planner, control, panel and input modules under `panel/trainer/src/`.
-  `panel/trainer/build.py` concatenates them into the checked-in `trainer.js`
-  bundle; `--check` catches a stale bundle. The userscript, bookmarklet and
-  tests still consume one runtime.
+- **Modular source:** the trainer is grouped into foundation, world, map,
+  hunt, feed, planner, control, panel and input modules by concern under
+  `src/trainer/`. `scripts/build.py` concatenates them into the generated,
+  gitignored `dist/trainer.js` bundle; `--check` catches a stale bundle. The
+  userscript, bookmarklet and tests still consume one runtime.
 - **Strategic map/frontier layer:** a coarse visited grid, a sampled trail,
   coverage percentage and nearest-unvisited frontier. Coverage and frontier
   distance are shown in the panel; the **Explore** slider controls the vote.
@@ -47,10 +65,10 @@ definitions.
 - **Boost-path safety:** every boost gate re-evaluates the chosen line at boost
   speed and refuses a burst that would enter a body or wall. A burst is also
   cancelled when the planned line has negative clearance.
-- **Client-state probe:** `panel/cheats/state_probe.js` is a read-only probe for
+- **Client-state probe:** `src/probe/state_probe.js` is a read-only probe for
   visible arena, snake, food and trainer map state. It never writes
   steering/boost, sends packets, touches memory or starts a run. See
-  `docs/CLIENT_PROBE.md`.
+  `docs/client-probe.md`.
 
 ### Changed
 
@@ -69,8 +87,8 @@ definitions.
 ### Removed
 
 - Legacy Python recon scripts that imported a removed headless driver were
-  retired. The read-only `panel/cheats/state_probe.js` is the current way to
-  inspect the client surface; see `docs/CLIENT_PROBE.md`.
+  retired. The read-only `src/probe/state_probe.js` is the current way to
+  inspect the client surface; see `docs/client-probe.md`.
 
 ### Validated
 
@@ -86,7 +104,7 @@ definitions.
 - Best v0.4.0 live run: `180.8 s`, trainer length `36`, displayed
   length/score `585`, rank `51`, `0` confirmed kills; released while alive.
   Coverage was `1.9%` (`13` of `673` cells). See
-  [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+  [docs/performance.md](docs/performance.md).
 - Earlier v0.4.0 safety runs ended at `66.6 s`, `94.6 s` and `60.1 s`. The
   `94.6 s` and `60.1 s` runs tested a feast-cooldown experiment that was
   reverted because it did not produce meaningful live coverage and the best
@@ -200,14 +218,14 @@ definitions.
 
 ### Added
 
-- **Playwright regression suite (`panel/trainer/tests/`):** installed default
+- **Playwright regression suite (`tests/trainer/`):** installed default
   Chrome/Edge detection, closed-loop scenarios, takeover/input-shield checks,
   hunt/radar/UI checks, and a 5/24-snake FPS benchmark.
 - **Body regressions:** `body_far_head`, `body_far_moving`,
   `body_target_last` and `body_many` cover static and moving head-far
   crossings, target-body priority under budget pressure, and multiple long
   bodies.
-- **[docs/TRAINER_TESTING.md](docs/TRAINER_TESTING.md):** root cause, fix, test
+- **[docs/trainer/testing.md](docs/trainer/testing.md):** root cause, fix, test
   setup, validation results, live checklist and limitations.
 
 ### Validated
@@ -243,4 +261,4 @@ definitions.
 Versions before v0.2.1 were headless planners. Their code and results are
 retained in git history, but they are not part of the current browser-trainer
 runtime and their scores are not directly comparable. The current product is the
-takeover-only panel under `panel/trainer/`.
+takeover-only panel under `src/trainer/`.

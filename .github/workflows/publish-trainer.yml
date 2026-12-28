@@ -1,0 +1,40 @@
+name: Publish trainer bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/trainer/**"
+      - "scripts/build.py"
+      - ".github/workflows/publish-trainer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Build trainer bundle
+        run: python scripts/build.py
+      - name: Publish dist/trainer.js to dist branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          publish_dir="$(mktemp -d)"
+          cp dist/trainer.js "$publish_dir/trainer.js"
+          cd "$publish_dir"
+          git init -q
+          git checkout -q -b dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add trainer.js
+          git commit -q -m "Publish trainer bundle"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -f origin dist

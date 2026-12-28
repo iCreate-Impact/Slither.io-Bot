@@ -9,35 +9,39 @@ the panel and the test harness.
 
 - Open an issue for large planner or behaviour changes so the scenario and
   success criteria can be discussed first.
-- Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-  [docs/TRAINER_MODULES.md](docs/TRAINER_MODULES.md) and
-  [docs/TRAINER_TESTING.md](docs/TRAINER_TESTING.md).
+- Read [docs/architecture.md](docs/architecture.md),
+  [docs/trainer/modules.md](docs/trainer/modules.md) and
+  [docs/trainer/testing.md](docs/trainer/testing.md).
 - Use only your own runs and do not disrupt other players, the server or the
   game's normal operation.
 - The production trainer is **takeover-only**. It never launches a browser,
   navigates, clicks **Play**, reconnects or creates a run. Do not add any of
-  those actions to `panel/trainer/`.
+  those actions to `src/trainer/`.
 
 ## Repository layout
 
 ```text
-panel/trainer/
-  src/                maintained modules; no imports or exports
-  trainer.js          generated single-file bundle
-  build.py            ordered concatenation and --check
-  trainer.user.js     userscript loader
-  bookmarklet.txt     loader for a published copy
-  tests/              offline Playwright suites and FPS benchmark
-panel/cheats/
-  state_probe.js      read-only client-state probe
-docs/                 architecture, modules, testing and performance notes
-assets/               curated screenshots
+.github/                issue templates, PR template, CI and publish workflows
+assets/screenshots/     curated game and trainer screenshots by version
+docs/                   architecture, probe, performance and trainer guides
+scripts/                build.py and run_tests.py entry points
+src/trainer/            maintained modules grouped by concern
+  core/                 foundation, settings and shared state
+  world/                client-state readers and map coverage
+  strategy/             hunting, feeding and rollout planner
+  interface/            steering control, panel UI and input shield
+  runtime/              animation loop and boot
+  loaders/              userscript and bookmarklet loaders
+src/probe/              read-only client-state probe
+tests/trainer/          offline Playwright fixtures, helpers and suites
+dist/                   generated bundle (gitignored; python scripts/build.py)
 ```
 
 ## Development setup
 
 ```bash
-python -m pip install -r panel/trainer/tests/requirements.txt
+python -m pip install -r tests/trainer/requirements.txt
+python scripts/build.py
 ```
 
 The test harness prefers the installed default browser (Chrome or Edge via
@@ -50,24 +54,25 @@ python -m playwright install chromium
 
 ## Change workflow
 
-1. **Edit a source module under `panel/trainer/src/`.** The maintained source is
-   split in dependency order; do not edit the generated `trainer.js` directly.
+1. **Edit a source module under `src/trainer/`.** The maintained source is
+   grouped by concern; do not edit the generated `dist/trainer.js` directly,
+   and do not commit it (it is gitignored).
 2. **Rebuild the bundle.**
 
    ```bash
-   python panel/trainer/build.py
-   python panel/trainer/build.py --check
-   node --check panel/trainer/trainer.js
+   python scripts/build.py
+   python scripts/build.py --check
+   node --check dist/trainer.js
    ```
 
 3. **Add or update a focused test.** Movement, collision, peer rules, input
    shielding, map state and UI changes need a scenario in
-   `panel/trainer/tests/sim_modes.html` or an assertion in an existing suite.
+   `tests/trainer/fixtures/sim_modes.html` or an assertion in an existing suite.
 4. **Run the full suites.**
 
    ```bash
-   python panel/trainer/tests/run_all.py
-   TRAINER_BROWSER=msedge python panel/trainer/tests/run_all.py
+   python scripts/run_tests.py
+   TRAINER_BROWSER=msedge python scripts/run_tests.py
    ```
 
    Expected counts are `31/31` modes, `31/31` takeover checks and `42/42`
@@ -92,19 +97,19 @@ python -m playwright install chromium
 
 ```bash
 # One mode, headed, longer window
-python panel/trainer/tests/test_modes.py --modes hunt_peer --headed --seconds 10
+python tests/trainer/suites/test_modes.py --modes hunt_peer --headed --seconds 10
 
 # One group only
-python panel/trainer/tests/test_modes.py --modes body_far_head,body_many,feast
+python tests/trainer/suites/test_modes.py --modes body_far_head,body_many,feast
 
 # Takeover and input shielding
-python panel/trainer/tests/test_takeover.py
+python tests/trainer/suites/test_takeover.py
 
 # Hunt, radar, map and panel UI
-python panel/trainer/tests/test_hunt_radar.py
+python tests/trainer/suites/test_hunt_radar.py
 
 # FPS benchmark
-python panel/trainer/tests/bench.py
+python tests/trainer/suites/bench.py
 ```
 
 ## Live validation
@@ -123,7 +128,8 @@ Live runs are evidence, not a unit test. A useful report includes:
 
 1. Open <https://slither.io> yourself and start a run with nickname `test` when
    a generic nickname is appropriate.
-2. Inject `panel/trainer/trainer.js` through DevTools, or use the userscript.
+2. Build with `python scripts/build.py`, then inject `dist/trainer.js` through
+   DevTools, or use the userscript.
 3. Click **Take over** and confirm the panel says `Takeover active`.
 4. Let the run continue until a real death or the chosen time limit. Do not
    click **Play Again** from the trainer; it has no such action.
@@ -132,7 +138,7 @@ Live runs are evidence, not a unit test. A useful report includes:
    captures out of git; they are covered by `.gitignore`.
 
 A separate local automation harness can start a browser for testing, but it
-must remain outside `panel/trainer/` and must not be required by the production
+must remain outside `src/trainer/` and must not be required by the production
 trainer. Prefer the installed default browser for parity with the userscript.
 
 ## Planner and safety guidelines
@@ -145,7 +151,8 @@ trainer. Prefer the installed default browser for parity with the userscript.
   pull the nose into a negative-clearance pocket, add a test for the conflict.
 - Keep the planner deterministic given the same snapshot and settings; avoid
   hidden state that makes tests depend on wall-clock randomness.
-- Keep tunables in `00-foundation.js` and name them for their unit and role.
+- Keep tunables in `src/trainer/core/00-foundation.js` and name them for their
+  unit and role.
 - Comments should explain *why* a threshold exists, especially when it protects
   a previous live failure.
 
@@ -172,9 +179,10 @@ absolute paths in tracked files. Use relative repository paths.
 
 ## Pull request checklist
 
-- [ ] Source modules changed; bundle rebuilt with `build.py` and `--check`
-      passes.
-- [ ] `node --check` passes.
+- [ ] Source modules changed; bundle rebuilt with `scripts/build.py` and
+      `--check` passes.
+- [ ] `node --check dist/trainer.js` passes.
+- [ ] Generated `dist/trainer.js` remains untracked and gitignored.
 - [ ] Full Chrome suite passes (`31/31`, `31/31`, `42/42`).
 - [ ] Full Edge suite passes (`31/31`, `31/31`, `42/42`).
 - [ ] New behaviour has a focused failing-before/passing-after test.
